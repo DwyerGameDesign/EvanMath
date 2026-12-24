@@ -131,14 +131,16 @@ const lifeItem=used=>{const n=used.length,lv=n<6?0:n<14?1:2,pool=n%6===5?LADDER[
 const BOSS=GAME.BOSSES,bossOf=r=>r?.kind.startsWith('boss-')&&BOSS.find(b=>'boss-'+b.id===r.kind);
 const beaten=b=>!!game().c['boss_'+b.id],bossOpen=(b,i)=>beaten(b)||(!i||beaten(BOSS[i-1]))&&(!b.after||!!game().c[b.after]);
 const bossHp=()=>Math.max(0,bossOf(run).hp-run.res.reduce((x,r)=>x+(r?.dmg||0),0));
-const fight=id=>{const b=BOSS.find(b=>b.id===id),n=b.hp>16?10:8;if(reopen('boss-'+id))return;begin(b.n,shuf(fill(b.gens,n)).map(([g,i])=>pr(b.d,g,i)),'boss-'+id);run.taunt=GAME.taunt(b,store.get('taunt',''));store.set('taunt',run.taunt);saveRun();intro(b,run.taunt)};
-// A new fight opens with the boss dropping in to say something rude. The first tap finishes the line, the next one starts the fight.
+const fight=id=>{const b=BOSS.find(b=>b.id===id),n=b.hp>16?10:8;if(reopen('boss-'+id))return;begin(b.n,shuf(fill(b.gens,n)).map(([g,i])=>pr(b.d,g,i)),'boss-'+id);jeer()};
+// Every way into a fight gets a fresh taunt, unless the boss is already down.
+const jeer=()=>{const b=bossOf(run);if(!b||bossHp()<1)return;run.taunt=GAME.taunt(b,store.get('taunt',''));store.set('taunt',run.taunt);saveRun();intro(b,run.taunt)};
+// A fight opens with the boss dropping in to say something rude. The first tap finishes the line, the next one starts the fight.
 let introOff=null;
 function intro(b,line){introOff?.();const el=document.createElement('div'),rest=[$('#nav'),app],at=1.15,step=.032;let i=0;
  el.id='intro';el.className='in-'+b.id;el.style.setProperty('--boss',b.c);el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',`${b.n} says: ${line}`);
  const words=line.split(' ').map(w=>`<span>${[...w].map(c=>`<i style="animation-delay:${(at+i++*step).toFixed(2)}s">${esc(c)}</i>`).join('')}</span>`).join(' '),end=at+i*step;
  el.style.setProperty('--at',at+'s');el.style.setProperty('--end',end.toFixed(2)+'s');el.style.setProperty('--talk',Math.ceil(i*step/.2));
- el.innerHTML=`<div class="rays"></div><div class="stagebox"><p class="who"><b>${esc(b.n)}</b><span>${esc(b.d)}</span></p><div class="foe">${bossArt(b)}</div><p class="bubble" aria-hidden="true">${words}</p><button class="go">Fight!</button></div>`;
+ el.innerHTML=`<div class="rays"></div><div class="stagebox"><p class="who"><b>${esc(b.n)}</b><span>${esc(b.d)}</span></p><div class="foe">${bossArt(b,bossHp()/b.hp)}</div><p class="bubble" aria-hidden="true">${words}</p><button class="go">Fight!</button></div>`;
  const born=performance.now(),said=()=>el.classList.contains('skip')||matchMedia('(prefers-reduced-motion:reduce)').matches||performance.now()-born>end*1000;
  const esc1=e=>{if(e.key==='Escape')shut()};
  const shut=()=>{introOff=null;removeEventListener('keydown',esc1);el.remove();rest.forEach(x=>x.inert=false);if(run?.live){t0=Date.now();fx('start',{color:b.c});app.tabIndex=-1;app.style.outline='none';app.focus({preventScroll:true})}};
@@ -259,7 +261,7 @@ function finish(){const secs={};run.items.forEach((x,i)=>{const r=run.res[i];if(
 
 const nextUp=()=>SESS.find(x=>!lastRun(x[0]));
 const goMain=()=>{const x=nextUp();if(x)return openSess(x[0]);reopen('daily')||acts.main()};
-const acts={lives:()=>reopen('lives')||begin('Three Lives',[lifeItem([])],'lives'),mute:()=>{store.set('mute',store.get('mute',0)?0:1);trophies();sound('ok')},main:()=>{const x=nextUp();x?begin(x[1].split(':')[0],x[4](),x[0]):begin('Daily set',daily(),'daily')},cont:()=>goMain(),resume:()=>{run.live=1;t0=Date.now();fx('start',{color:bossOf(run)?.c});go('run')},tools:()=>reopen('tools')||begin('Which Tool?',toolRound(),'tools'),trap:()=>reopen('trap')||begin('Beat the Trap',trapRound(),'trap'),mock:()=>reopen('mock')||begin('Mock round',mock(),'mock'),
+const acts={lives:()=>reopen('lives')||begin('Three Lives',[lifeItem([])],'lives'),mute:()=>{store.set('mute',store.get('mute',0)?0:1);trophies();sound('ok')},main:()=>{const x=nextUp();x?begin(x[1].split(':')[0],x[4](),x[0]):begin('Daily set',daily(),'daily')},cont:()=>goMain(),resume:()=>{run.live=1;t0=Date.now();fx('start',{color:bossOf(run)?.c});go('run');jeer()},tools:()=>reopen('tools')||begin('Which Tool?',toolRound(),'tools'),trap:()=>reopen('trap')||begin('Beat the Trap',trapRound(),'trap'),mock:()=>reopen('mock')||begin('Mock round',mock(),'mock'),
  fix:()=>begin('Second chance',shuf(missed()).slice(0,8).map(([g,i])=>pr('Second chance',g,i,{})),'fix'),home:()=>go('home'),
  exit:()=>{saveRun();run.live=0;go('home')},undo:()=>{strokes.pop();wireSketch.paint()},clear:()=>{strokes=[];wireSketch.paint()},
  next:()=>{const x=run.items[run.at];if(x.k==='wrap')run.wrap={rate:run.st.rate,hard:run.st.hard,fork:run.st.fork};
