@@ -1,0 +1,17 @@
+/* Visual effects only, see vfx.js. The reduced-motion rule in index.html turns all of this off. */
+body{position:relative;min-height:100vh}
+#vfx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:10}
+#vfx canvas{position:absolute;image-rendering:pixelated}
+#vfx .full{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+button,.less a,nav a{transition:transform .14s cubic-bezier(.3,1.6,.5,1),box-shadow .14s,background-color .14s}
+button:not(:disabled):active,.less a:active{transform:scale(.96)}
+.pad button:not(:disabled):active{transform:scale(.9);background:var(--sun);color:#171c44}
+.games svg,.bosses .bs,.less svg{transition:transform .22s cubic-bezier(.3,1.7,.5,1)}
+@media(hover:hover){
+.btn:not(:disabled):hover,.go:not(:disabled):hover{transform:translateY(-2px)}
+.games button:hover,.less a:hover,.bosses .now:hover{transform:translateY(-4px);box-shadow:0 5px 0 var(--ink)}
+.games button:hover svg,.bosses :not(:disabled):hover .bs{transform:scale(1.08) rotate(-2deg)}
+.less a:hover svg{transform:scale(1.04)}
+.opts button:not(:disabled):hover{transform:translateX(3px)}
+.btn:not(:disabled):active,.go:not(:disabled):active,.games button:active,.less a:active,.bosses .now:active{transform:scale(.96);box-shadow:none}
+}

@@ -25,8 +25,10 @@ function news(w){const g=game(),o=[];
  for(const q of g.quests)if(q.at>=q.n&&(w.day!==g.day||!w.q.includes(q.id)))o.push({art:tick,t:'Daily goal done',d:q.t});
  return o}
 function celebrate(){const n=news(was);was=mark();n.forEach((x,i)=>setTimeout(()=>toast(x),i*350));if(n.length)sound(n.some(x=>x.big)?'win':'goal')}
-function toast(x){const e=document.createElement('div');e.className='toast';e.innerHTML=`${x.art}<div><b>${x.t}</b><span>${x.d}</span></div>`;$('#toasts').append(e);if(x.big)confetti();setTimeout(()=>e.remove(),5200)}
+function toast(x){const e=document.createElement('div');e.className='toast';e.innerHTML=`${x.art}<div><b>${x.t}</b><span>${x.d}</span></div>`;$('#toasts').append(e);fx('toast',{big:x.big,el:e});if(x.big)confetti();setTimeout(()=>e.remove(),5200)}
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const b=document.createElement('div');if($('.conf'))return;b.className='conf';b.innerHTML=Array.from({length:26},(_,i)=>`<i style="left:${Math.random()*100}%;background:${['#ff6a2b','#ffd23f','#4f7bff','#1fa971'][i%4]};animation-delay:${(Math.random()*.5).toFixed(2)}s;--r:${Math.random()*900-450|0}deg"></i>`).join('');document.body.append(b);setTimeout(()=>b.remove(),3200)}
+// Moments worth decorating. vfx.js listens; nothing depends on it.
+const fx=(k,d={})=>dispatchEvent(new CustomEvent('tl-fx',{detail:{k,...d}}));
 let ac=null;
 function sound(k){if(store.get('mute',0))return;try{ac=ac||new AudioContext();ac.resume();const N={ok:[523,784],no:[233],goal:[659,880],win:[523,659,784,1047]}[k];N.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.09;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.015);g.gain.exponentialRampToValueAtTime(.0008,t+.28);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.3)})}catch{}}
 const pct=g=>Math.round((g.xp-g.from)/(g.to-g.from)*100);
@@ -132,7 +134,7 @@ const bossHp=()=>Math.max(0,bossOf(run).hp-run.res.reduce((x,r)=>x+(r?.dmg||0),0
 const fight=id=>{const b=BOSS.find(b=>b.id===id),n=b.hp>16?10:8;reopen('boss-'+id)||begin(b.n,shuf(fill(b.gens,n)).map(([g,i])=>pr(b.d,g,i)),'boss-'+id)};
 const livesLeft=()=>3-run.res.filter(r=>r?.lost).length,cleared=()=>run.res.filter(r=>r&&!r.lost).length;
 const fresh=()=>({tries:0,inp:''});
-function begin(name,items,kind){if(run?.kind!==kind)stash();if(paused[kind]){delete paused[kind];store.set('paused',paused)}t0=Date.now();run={id:uid(),name,kind,items:items.map(x=>({...x,seed:Math.random()})),at:0,res:[],st:fresh(),secs:0,live:1,was:mark()};strokes=[];saveRun();go('run')}
+function begin(name,items,kind){if(run?.kind!==kind)stash();if(paused[kind]){delete paused[kind];store.set('paused',paused)}t0=Date.now();run={id:uid(),name,kind,items:items.map(x=>({...x,seed:Math.random()})),at:0,res:[],st:fresh(),secs:0,live:1,was:mark()};strokes=[];saveRun();fx('start',{color:bossOf(run)?.c});go('run')}
 const saveRun=()=>{if(run)run.secs+=Math.min(300,Math.max(0,(Date.now()-t0)/1000));t0=Date.now();store.set('run',run)};
 const order=(n,seed)=>{const a=[...Array(n).keys()];let s=Math.floor(seed*1e9)||1;for(let i=n-1;i>0;i--){s=(s*48271)%2147483647;const j=s%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const max=x=>x.k==='wrap'||x.k==='debrief'?0:x.k!=='prob'?1:x.quiet?1:G[x.g]===G.trap?1:(x.known?0:1)+1+(prob(x.g,x.i).objs&&!prob(x.g,x.i).choice?1:0);
@@ -221,14 +223,14 @@ function play(){if(!run)return location.hash='home';if(run.at>=run.items.length)
 const streak=()=>{const g=game(),l=log[log.length-1];return l?.run===run?.id?g.row:0};
 const said=s=>s.split(',').join(' and '),half=x=>String(x).replace(/\.5$/,'½').replace(/^0½/,'½');
 const tally=()=>{const r=run.res.filter(Boolean);return half(r.reduce((a,b)=>a+b.pts,0))+' / '+r.reduce((a,b)=>a+b.max,0)};
-const score=(pts,a)=>{const x=run.items[run.at];run.res[run.at]={pts,max:max(x)};if(run.kind==='lives'&&(a.key?!a.ans:!a.ok))run.res[run.at].lost=1;if(bossOf(run)&&a.key)run.res[run.at].dmg=a.ans?(a.ok&&a.ans===1?2:1)+(a.ok&&!run.st.hint&&a.pick!==0?1:0):0;run.st.xid=add(log,{run:run.id,mode:run.name,hint:!!run.st.hint,fig:!!run.st.fig,...a});if(!x.quiet){sound((a.key?a.ans:a.ok)?'ok':'no');chip();celebrate()}};
+const score=(pts,a)=>{const x=run.items[run.at];run.res[run.at]={pts,max:max(x)};if(run.kind==='lives'&&(a.key?!a.ans:!a.ok))run.res[run.at].lost=1;if(bossOf(run)&&a.key)run.res[run.at].dmg=a.ans?(a.ok&&a.ans===1?2:1)+(a.ok&&!run.st.hint&&a.pick!==0?1:0):0;run.st.xid=add(log,{run:run.id,mode:run.name,hint:!!run.st.hint,fig:!!run.st.fig,...a});if(!x.quiet){const good=!!(a.key?a.ans:a.ok),b=bossOf(run);sound(good?'ok':'no');chip();fx('answer',{good,streak:streak(),lost:run.res[run.at].lost,boss:b&&a.key?{dmg:run.res[run.at].dmg,down:bossHp()<1,color:b.c}:null});celebrate()}};
 function submit(inp){const x=run.items[run.at],p=prob(x.g,x.i),st=run.st;let r;
  if(p.choice)r={ok:+(+inp===p.ans[0]),msg:'',tag:'Shape sign'};else{r=grade(p,inp);if(r.bad){st.msg=r.msg;return play()}}
  const word=p.ans[0]==='none'||inp==='No triangle'||p.choice;
  if(!x.quiet&&!word&&p.objs&&st.named===undefined){st.locked=1;st.msg='';return play()}
  end(r,inp)}
 function end(r,inp){const x=run.items[run.at],p=prob(x.g,x.i),st=run.st,given=p.choice?p.choice[inp]:said(inp);
- if(!r.ok&&!st.tries&&!x.quiet&&!p.choice){st.tries=1;st.slip=r.tag;st.first=given;st.msg=r.msg;st.inp='';st.locked=0;delete st.named;return play()}
+ if(!r.ok&&!st.tries&&!x.quiet&&!p.choice){st.tries=1;st.slip=r.tag;st.first=given;st.msg=r.msg;st.inp='';st.locked=0;delete st.named;fx('miss');return play()}
  st.over=1;st.ok=r.ok;st.half=r.half||(r.ok&&st.tries?1:0);st.msg=r.ok&&!r.half?'':r.msg||'';if(r.half)st.half=1;
  const objs=p.objs&&!p.choice&&p.ans[0]!=='none',nameOK=objs&&st.named===p.obj;st.badname=objs&&st.named!==undefined&&!nameOK;
  let pts=r.ok?(st.half?.5:1):0;const pick=x.known||x.quiet?null:st.tool==='trap'&&p.tool==='trap'||p.tools.includes(st.tool);
@@ -241,11 +243,11 @@ function finish(){const secs={};run.items.forEach((x,i)=>{const r=run.res[i];if(
  add(runs,{name:R.name,kind:R.kind,score:sc,max:mx,secs:Math.round(R.secs),sections:secs,rating:w.rate??null,hardest:w.hard??null,fork:w.fork??null,...(R.kind==='lives'?{cleared:cleared()}:{}),...(bossOf(R)?{boss:bossOf(R).id,beat:bossHp()<1?1:0}:{})});const foe=bossOf(R),down=foe&&bossHp()<1,left=foe&&bossHp();const w0=R.was||mark(),fresh1=news(w0),g=game(),had=runs.slice(0,-1).filter(r=>r.kind===R.kind),won=R.kind==='lives'?cleared():0,rec=had.length&&(R.kind==='lives'?won>Math.max(...had.map(r=>r.cleared||0)):/tools|trap|mock/.test(R.kind)&&sc>Math.max(...had.map(r=>+r.score)));was=mark();run=null;$('#toasts').replaceChildren();chip();sound(fresh1.some(x=>x.big)||rec?'win':'goal');if(fresh1.some(x=>x.big)||rec||down)confetti();const earned=[...mine.map(a=>a.id),runs[runs.length-1].id].flatMap(i=>g.gains[i]||[]).reduce((q,x)=>q+x[1],0);store.set('run',null);
  const pc=mx?sc/mx:0,bad=mine.filter(a=>(a.key||a.tk)&&(a.quiet?!a.ok:a.slip));
  app.innerHTML=`<section class="hero"><div class="wrap"><div><h1>${foe?(down?foe.n+' is beaten!':foe.n+' got away'):R.kind==='lives'?won+' cleared':half(sc)+' out of '+mx}</h1><p>${rec?'<b>New personal best!</b> ':''}${foe?(down?'':`It had ${left} health left. Look over the misses, then go again.`):R.kind==='lives'?'':pc>=.9?'That is a strong round.':pc>=.7?'Solid. A few to clean up below.':'Good. Now you know exactly what to work on.'} It took ${mins}:${ss}.</p><div class="row"><button class="btn" data-a="home">Done</button>${foe?`<button class="btn alt" data-boss="${foe.id}">${down?'Rematch':'Try again'}</button>`:R.kind==='lives'?'<button class="btn alt" data-a="lives">Go again</button>':''}${missed().length?'<button class="btn alt" data-a="fix">Retry misses</button>':''}</div></div>${foe?bossArt(foe,down?0:left/foe.hp).replace('class="bs"',''):heroArt()}</div></section><div class="wrap"><div class="hud two2"><section class="panel"><div class="earn">+${earned} XP</div>${levelCard(g)}${fresh1.length?`<ul class="won">${fresh1.map(x=>`<li>${x.art}<div><b>${x.t}</b><span class="soft small">${x.d}</span></div></li>`).join('')}</ul>`:''}</section><section class="panel"><h2>Today’s goals</h2>${goals(g)}<h2 style="margin-top:18px">Almost yours</h2>${nextCup(g)}</section></div>${Object.keys(secs).length>1?`<h2>By section</h2>${Object.entries(secs).map(([k,[a,b]])=>`<div class="sk2"><span>${esc(k)}</span><div><i style="width:${b?a/b*100:0}%"></i></div><small>${half(a)} / ${b}</small></div>`).join('')}`:''}
- ${bad.length?`<h2 style="margin-top:26px">Worth another look</h2>${bad.map(a=>{const[g,i]=(a.key||a.tk).split(':'),p=prob(g,+i);return`<div class="panel" style="margin-bottom:10px"><b>${p.text}</b><p style="margin:6px 0 0">${a.first?`You had ${esc(a.first)}. `:''}${a.pick===0?`The tool is ${TOOLS[p.tool][0]}. `:''}${p.sol}</p>${a.slip?`<p class="soft small" style="margin:4px 0 0">${esc(a.slip)}</p>`:''}</div>`}).join('')}`:''}</div>`;view='done'}
+ ${bad.length?`<h2 style="margin-top:26px">Worth another look</h2>${bad.map(a=>{const[g,i]=(a.key||a.tk).split(':'),p=prob(g,+i);return`<div class="panel" style="margin-bottom:10px"><b>${p.text}</b><p style="margin:6px 0 0">${a.first?`You had ${esc(a.first)}. `:''}${a.pick===0?`The tool is ${TOOLS[p.tool][0]}. `:''}${p.sol}</p>${a.slip?`<p class="soft small" style="margin:4px 0 0">${esc(a.slip)}</p>`:''}</div>`}).join('')}`:''}</div>`;view='done';fx('finish',{down,party:!!rec||fresh1.some(x=>x.big),pc})}
 
 const nextUp=()=>SESS.find(x=>!lastRun(x[0]));
 const goMain=()=>{const x=nextUp();if(x)return openSess(x[0]);reopen('daily')||acts.main()};
-const acts={lives:()=>reopen('lives')||begin('Three Lives',[lifeItem([])],'lives'),mute:()=>{store.set('mute',store.get('mute',0)?0:1);trophies();sound('ok')},main:()=>{const x=nextUp();x?begin(x[1].split(':')[0],x[4](),x[0]):begin('Daily set',daily(),'daily')},cont:()=>goMain(),resume:()=>{run.live=1;t0=Date.now();go('run')},tools:()=>reopen('tools')||begin('Which Tool?',toolRound(),'tools'),trap:()=>reopen('trap')||begin('Beat the Trap',trapRound(),'trap'),mock:()=>reopen('mock')||begin('Mock round',mock(),'mock'),
+const acts={lives:()=>reopen('lives')||begin('Three Lives',[lifeItem([])],'lives'),mute:()=>{store.set('mute',store.get('mute',0)?0:1);trophies();sound('ok')},main:()=>{const x=nextUp();x?begin(x[1].split(':')[0],x[4](),x[0]):begin('Daily set',daily(),'daily')},cont:()=>goMain(),resume:()=>{run.live=1;t0=Date.now();fx('start',{color:bossOf(run)?.c});go('run')},tools:()=>reopen('tools')||begin('Which Tool?',toolRound(),'tools'),trap:()=>reopen('trap')||begin('Beat the Trap',trapRound(),'trap'),mock:()=>reopen('mock')||begin('Mock round',mock(),'mock'),
  fix:()=>begin('Second chance',shuf(missed()).slice(0,8).map(([g,i])=>pr('Second chance',g,i,{})),'fix'),home:()=>go('home'),
  exit:()=>{saveRun();run.live=0;go('home')},undo:()=>{strokes.pop();wireSketch.paint()},clear:()=>{strokes=[];wireSketch.paint()},
  next:()=>{const x=run.items[run.at];if(x.k==='wrap')run.wrap={rate:run.st.rate,hard:run.st.hard,fork:run.st.fork};
@@ -261,7 +263,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  else if(d.tool){const x=run.items[run.at],p=prob(x.g,x.i),ok=p.tools.includes(d.tool);st.tool=d.tool;
   if(x.k==='tool'){score(+ok,{tk:p.key,tool:p.tool,pick:+ok,ok,picked:d.tool,slip:ok?null:'Picked the wrong tool'});play()}
   else if(p.tool==='trap'){const r=ok?{ok:1}:{ok:0,msg:'This one was rigged.',tag:'Skipped the reach test'};st.tries=ok?0:1;st.slip=r.tag;end(r,ok?'No triangle':TOOLS[d.tool][0])}
-  else play()}
+  else{if(ok)fx('pick');play()}}
  else if(d.name){const x=run.items[run.at],p=prob(x.g,x.i);st.named=d.name;end(grade(p,st.inp),st.inp)}
  else if(d.ch)submit(d.ch);
  if(run)saveRun()});
