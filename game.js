@@ -86,6 +86,21 @@ const BOSSES=[
  {id:'twins',n:'Twin Theta',hp:16,c:'#ffb35c',p:[[14,96],[106,96],[60,12]],gens:['dbl','iso','sum','sab','back'],d:'Double angles and sums',say:'Two of us. One of you.',after:'s11'},
  {id:'rex',n:'Hypotenuse Rex',hp:22,c:'#ff7a7a',p:[[10,98],[110,98],[60,30]],gens:['aas','count','cside','cang','sarea','heron','rcirc','inr','bis','med','eR','trap','dbl','sab'],d:'Everything',say:'I am the longest side.'}];
 
+// What they say when a fight opens. Each boss has its own lines, plus its `say`, plus the ones anybody might use.
+const TAUNTS={
+ slant:['Is that a sine of weakness?','I have seen sharper angles on a beach ball.','You could not find my opposite side with a map.','My angles add up to 180. Your chances add up to 0.'],
+ cosmo:['Pythagoras called. Even he can’t help you here.','You are one −2ab cos C short of a clue.','You will solve me when c² freezes over.','Your best move so far is a cos for concern.'],
+ haff:['I cover more area than your excuses.','Half base times height. Half effort times you.','I am all area. You are all error.','Heron needed three sides. You will need a miracle.'],
+ ringer:['I turn 360 degrees. You turn in blank pages.','I run circles around triangles like you.','My diameter is 2R. Your odds are 0.','I pass through every corner. You will be stuck in one.'],
+ pip:['I am small, but so is your score.','I touch all three sides. You won’t even touch me.','My radius is bigger than your chances.','Aww. Did you bring your own little semiperimeter?'],
+ cleaver:['I’ll cut you down to size. Then I’ll bisect the size.','Stewart has a theorem. You have a blank page.','One line from me and you fall to pieces.','I met you halfway. That is called a median. You are welcome.'],
+ mirage:['I might not exist. Same goes for your answer.','Two triangles, one triangle, no triangle. Lost already?','Go on, trust the picture. I drew it.','My sides don’t add up. Neither does your plan.'],
+ twins:['Double the angle. Double the trouble.','You can’t even handle one theta.','We finish each other’s identities.','Say sin 2θ is 2 sin θ. Go on. We dare you.'],
+ rex:['Bow, little leg. The hypotenuse is here.','I have squared bigger problems than you.','I am a² + b². You are the remainder.','Every tool you own, and not one clue.'],
+ any:['Your pencil is shaking. I can measure the amplitude.','I’ve met obtuse angles quicker than you.','Show your work. I need a laugh.','The probability of you winning? Let’s round down.','You must be 90 degrees. You always think you’re right.','I ate a calculator for breakfast. You are lunch.']};
+// Any line but the last one heard. The boss's own lines come up more often than the shared ones.
+const taunt=(b,not)=>{const own=[b.say,...TAUNTS[b.id]],a=(Math.random()<.75?own:TAUNTS.any).filter(t=>t!==not);return a[Math.random()*a.length|0]};
+
 /* ---------- daily goals: picked from what needs work when the day starts ---------- */
 const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt())>>>0;return h};
 function questsFor(day,s){const h=hash(day),missed=[...s.keys.values()].filter(k=>!k.ok).length;
@@ -153,6 +168,6 @@ const snap=s=>({xp:s.xp,c:{...s.c},med:{...s.med},tro:Object.keys(s.tro)});
 // Unearned trophies, closest first
 const closest=(s,n)=>{const seen=new Set();return TROPHIES.filter(t=>!s.tro[t.id]&&!t.hide).map(t=>({t,at:Math.min(t.n,t.v(s)||0)})).sort((a,b)=>b.at/b.t.n-a.at/a.t.n||a.t.n-b.t.n).filter(x=>!seen.has(x.t.g)&&seen.add(x.t.g)).slice(0,n)};
 const rusty=(s,k,now=Date.now())=>!!(s.med[k]&&s.tools[k]?.last&&now-s.tools[k].last>RUST);
-return{replay,snap,closest,rusty,nextMedal,newTool,levelOf,need,rank,TROPHIES,UNLOCKS,BOSSES,MED,WEEK_GOAL,DAY_MIN,Q_XP,Q_ALL,dayKey,weekKey}
+return{replay,snap,closest,rusty,nextMedal,newTool,levelOf,need,rank,TROPHIES,UNLOCKS,BOSSES,taunt,MED,WEEK_GOAL,DAY_MIN,Q_XP,Q_ALL,dayKey,weekKey}
 })();
 if(typeof module!=='undefined')module.exports={GAME};

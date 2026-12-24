@@ -131,7 +131,19 @@ const lifeItem=used=>{const n=used.length,lv=n<6?0:n<14?1:2,pool=n%6===5?LADDER[
 const BOSS=GAME.BOSSES,bossOf=r=>r?.kind.startsWith('boss-')&&BOSS.find(b=>'boss-'+b.id===r.kind);
 const beaten=b=>!!game().c['boss_'+b.id],bossOpen=(b,i)=>beaten(b)||(!i||beaten(BOSS[i-1]))&&(!b.after||!!game().c[b.after]);
 const bossHp=()=>Math.max(0,bossOf(run).hp-run.res.reduce((x,r)=>x+(r?.dmg||0),0));
-const fight=id=>{const b=BOSS.find(b=>b.id===id),n=b.hp>16?10:8;reopen('boss-'+id)||begin(b.n,shuf(fill(b.gens,n)).map(([g,i])=>pr(b.d,g,i)),'boss-'+id)};
+const fight=id=>{const b=BOSS.find(b=>b.id===id),n=b.hp>16?10:8;if(reopen('boss-'+id))return;begin(b.n,shuf(fill(b.gens,n)).map(([g,i])=>pr(b.d,g,i)),'boss-'+id);run.taunt=GAME.taunt(b,store.get('taunt',''));store.set('taunt',run.taunt);saveRun();intro(b,run.taunt)};
+// A new fight opens with the boss dropping in to say something rude. The first tap finishes the line, the next one starts the fight.
+let introOff=null;
+function intro(b,line){introOff?.();const el=document.createElement('div'),rest=[$('#nav'),app],at=1.15,step=.032;let i=0;
+ el.id='intro';el.className='in-'+b.id;el.style.setProperty('--boss',b.c);el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',`${b.n} says: ${line}`);
+ const words=line.split(' ').map(w=>`<span>${[...w].map(c=>`<i style="animation-delay:${(at+i++*step).toFixed(2)}s">${esc(c)}</i>`).join('')}</span>`).join(' '),end=at+i*step;
+ el.style.setProperty('--at',at+'s');el.style.setProperty('--end',end.toFixed(2)+'s');el.style.setProperty('--talk',Math.ceil(i*step/.2));
+ el.innerHTML=`<div class="rays"></div><div class="stagebox"><p class="who"><b>${esc(b.n)}</b><span>${esc(b.d)}</span></p><div class="foe">${bossArt(b)}</div><p class="bubble" aria-hidden="true">${words}</p><button class="go">Fight!</button></div>`;
+ const born=performance.now(),said=()=>el.classList.contains('skip')||matchMedia('(prefers-reduced-motion:reduce)').matches||performance.now()-born>end*1000;
+ const esc1=e=>{if(e.key==='Escape')shut()};
+ const shut=()=>{introOff=null;removeEventListener('keydown',esc1);el.remove();rest.forEach(x=>x.inert=false);if(run?.live){t0=Date.now();fx('start',{color:b.c});app.tabIndex=-1;app.style.outline='none';app.focus({preventScroll:true})}};
+ introOff=shut;el.onclick=()=>said()?shut():el.classList.add('skip');addEventListener('keydown',esc1);
+ rest.forEach(x=>x.inert=true);document.body.append(el);el.querySelector('button').focus({preventScroll:true});fx('intro',{color:b.c})}
 const livesLeft=()=>3-run.res.filter(r=>r?.lost).length,cleared=()=>run.res.filter(r=>r&&!r.lost).length;
 const fresh=()=>({tries:0,inp:''});
 function begin(name,items,kind){if(run?.kind!==kind)stash();if(paused[kind]){delete paused[kind];store.set('paused',paused)}t0=Date.now();run={id:uid(),name,kind,items:items.map(x=>({...x,seed:Math.random()})),at:0,res:[],st:fresh(),secs:0,live:1,was:mark()};strokes=[];saveRun();fx('start',{color:bossOf(run)?.c});go('run')}
@@ -218,7 +230,7 @@ function play(){if(!run)return location.hash='home';if(run.at>=run.items.length)
   if(st.over)body+=`<div class="say ${st.ok&&!st.half?'ok':'no'}"><b>${st.ok?(st.half?'Half a point':st.tries?'Got it on the second try':'Correct'):'Not this time'}${st.badname?', but watch the name':''}</b>${st.msg?esc(st.msg)+' ':''}${st.badname?`You called it ${O[st.named]}. The question asked for ${O[p.obj]}. `:''}${p.sol}</div>${next}`;
   side=sketch()}
  if(x.k==='look'){const l=L.find(l=>l.id===x.l);side=`<div class="panel">${labPic(l)}<dl id="rows" style="margin-top:10px"></dl></div>`}
- app.innerHTML=`<div class="wrap"><div class="bar"><button class="btn alt" data-a="exit">Exit</button>${lives?`<div class="lives" role="img" aria-label="${livesLeft()} lives left">${[0,1,2].map(i=>`<svg viewBox="0 0 30 28"><path d="M15 3L28 25H2Z" class="${i<livesLeft()?'on':''}"/></svg>`).join('')}</div>`:`<div class="track" role="progressbar" aria-valuenow="${run.at}" aria-valuemax="${n}"><i style="width:${run.at/n*100}%"></i></div>`}${!x.quiet&&streak()>2?`<span class="row3">${streak()} in a row</span>`:''}<b>${lives?cleared()+' cleared':x.quiet?`${run.at+1}/${n}`:tally()}</b></div>${boss?`<div class="fight ${st.over&&run.res[run.at]?.dmg?'hit':''}">${bossArt(boss,bossHp()/boss.hp)}<div><b>${boss.n}</b><span class="small">${!st.over?(run.at?'Right tool and a first try without a clue hit hardest.':'“'+boss.say+'”'):run.res[run.at]?.dmg?`You hit for ${run.res[run.at].dmg}.${bossHp()?'':` ${boss.n} is down!`}`:'It dodged that one.'}</span>${meter(bossHp(),boss.hp)}</div><b>${bossHp()} / ${boss.hp}</b></div>`:`<h2>${x.sec}</h2>`}<div class="${side?'play':''}"><div class="panel">${body}</div>${side}</div></div>`;
+ app.innerHTML=`<div class="wrap"><div class="bar"><button class="btn alt" data-a="exit">Exit</button>${lives?`<div class="lives" role="img" aria-label="${livesLeft()} lives left">${[0,1,2].map(i=>`<svg viewBox="0 0 30 28"><path d="M15 3L28 25H2Z" class="${i<livesLeft()?'on':''}"/></svg>`).join('')}</div>`:`<div class="track" role="progressbar" aria-valuenow="${run.at}" aria-valuemax="${n}"><i style="width:${run.at/n*100}%"></i></div>`}${!x.quiet&&streak()>2?`<span class="row3">${streak()} in a row</span>`:''}<b>${lives?cleared()+' cleared':x.quiet?`${run.at+1}/${n}`:tally()}</b></div>${boss?`<div class="fight ${st.over&&run.res[run.at]?.dmg?'hit':''}">${bossArt(boss,bossHp()/boss.hp)}<div><b>${boss.n}</b><span class="small">${!st.over?(run.at?'Right tool and a first try without a clue hit hardest.':'“'+esc(run.taunt||boss.say)+'”'):run.res[run.at]?.dmg?`You hit for ${run.res[run.at].dmg}.${bossHp()?'':` ${boss.n} is down!`}`:'It dodged that one.'}</span>${meter(bossHp(),boss.hp)}</div><b>${bossHp()} / ${boss.hp}</b></div>`:`<h2>${x.sec}</h2>`}<div class="${side?'play':''}"><div class="panel">${body}</div>${side}</div></div>`;
  wireSketch();if(x.k==='look')labWire(L.find(l=>l.id===x.l));const rt=$('#rate');if(rt)rt.oninput=()=>{st.rate=+rt.value;$('#ro').textContent=st.rate;saveRun()}}
 const streak=()=>{const g=game(),l=log[log.length-1];return l?.run===run?.id?g.row:0};
 const said=s=>s.split(',').join(' and '),half=x=>String(x).replace(/\.5$/,'½').replace(/^0½/,'½');
@@ -267,11 +279,11 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  else if(d.name){const x=run.items[run.at],p=prob(x.g,x.i);st.named=d.name;end(grade(p,st.inp),st.inp)}
  else if(d.ch)submit(d.ch);
  if(run)saveRun()});
-addEventListener('keydown',e=>{if(!run?.live||!$('#disp')||e.metaKey||e.ctrlKey)return;const m={'-':'−',Backspace:'⌫',r:'√'}[e.key]||e.key;if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();acts.enter();if(run)saveRun()}else if([...KEYS,'0',','].includes(m)){e.preventDefault();key(m);saveRun()}});
+addEventListener('keydown',e=>{if(introOff||!run?.live||!$('#disp')||e.metaKey||e.ctrlKey)return;const m={'-':'−',Backspace:'⌫',r:'√'}[e.key]||e.key;if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();acts.enter();if(run)saveRun()}else if([...KEYS,'0',','].includes(m)){e.preventDefault();key(m);saveRun()}});
 
 /* ---------- routing ---------- */
 const go=h=>{if(location.hash==='#'+h)show();else location.hash=h};
-function show(){chip();applyLook();let h=location.hash.slice(1)||'home';if(h==='run'&&!run)h='home';view=h;if(h!=='run'&&run?.live){saveRun();run.live=0}
+function show(){chip();applyLook();let h=location.hash.slice(1)||'home';if(h==='run'&&!run)h='home';view=h;if(h!=='run'&&run?.live){saveRun();run.live=0}if(h!=='run')introOff?.();
  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+(h.startsWith('lesson')?'learn':h==='run'?'home':h);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  if(h==='run'){run.live=1;t0=Date.now();play()}else if(h==='learn')learn();else if(h.startsWith('lesson-'))lesson(h.slice(7));else if(h==='progress')progress();else if(h==='trophies')trophies();else home()}
 addEventListener('hashchange',()=>{show();scrollTo(0,0)});

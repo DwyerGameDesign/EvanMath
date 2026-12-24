@@ -80,6 +80,10 @@ const on={
  pick(){const b=$('.play .panel p b',app);if(b){const q=box(b);pop(b.parentNode);play(spark,q.x+q.w,q.cy,{at:[44,44],palette:FIRE,s:2})}},
  miss(){nudge($('.say.no',app),5)},
  start({color}){last.clear();play(wipe,0,0,{full:1,from:1.08,speed:1.35,color:INK,palette:ramp(color||HOT),outline:0})},
+ // The boss lands .85s in, see the drop-in animations in vfx.css
+ intro({color}){const el=$('#intro');setTimeout(()=>{if(!el?.isConnected||el.classList.contains('skip'))return;const b=box($('.bs',el)),y=b.y+b.h*.88;
+  move($('.stagebox',el),[0,9,-6,3,0].map(v=>({transform:`translateY(${v}px)`})),{duration:300});
+  for(const u of[.12,.88])play(poof,b.x+b.w*u,y,{at:[56,74],s:2,speed:1.4});toss(b.cx,y,[color,SUN,'#ffffff'],16,{s:3,outline:0})},850)},
  toast({big,el}){const art=$('svg',el);move(art,[{transform:'scale(0) rotate(-40deg)'},{transform:'scale(1.25) rotate(8deg)',offset:.6},{transform:'none'}],{duration:520,delay:180,fill:'backwards'});
   const go=()=>{const b=box(art);if(!b.w)return;if(big){burst(b.cx,b.cy,FIRE,2);if($('.lvl',el)){const l=box($('#lv'));pop($('#lv'));if(l.seen)toss(l.cx,l.cy,null,18)}}else toss(b.cx,b.cy,['#6fd6ae',GREEN,SUN],8)};setTimeout(go,360)},
  finish({down,party,pc}){last.clear();const h=$('.hero',app);if(!h)return;const b=box(h),art=$('svg',h),a=box(art),earn=$('.earn',app);
