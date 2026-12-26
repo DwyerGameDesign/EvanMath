@@ -199,7 +199,18 @@ function progress(){const sk=skill(),rows=GRID.map(k=>[k,sk[k]]),more=['dbl','su
 let strokes=[];
 const KEYS=['7','8','9','√','(',')','4','5','6','/','+','−','1','2','3','.','°','⌫'];
 const pens=()=>{const o=opened('pen',game().level),c=store.get('pen','');return o.length?`<div class="pens">${[{id:'',n:'Plain ink',c:'var(--ink)'},...o].map(p=>`<button data-pen="${p.id}" aria-label="${p.n}" aria-pressed="${p.id===c}"><i style="background:${p.c}"></i></button>`).join('')}</div>`:''};
-function sketch(){return`<div class="panel sk"><header><span>Sketch pad</span>${pens()}<button data-a="undo">Undo</button><button data-a="clear">Clear</button></header><canvas id="cv" aria-label="Sketch pad"></canvas></div>`}
+// The side panel is the sketch pad or the calculator. Mock rounds and "No calculator" problems keep the calculator shut.
+let calc=CALC.fresh(),typing='ans';
+const noCalc=()=>{const x=run?.items[run.at];return!x?.g||!!x.quiet||prob(x.g,x.i).text.startsWith('No calculator')};
+const calcOn=()=>store.get('side','')==='calc'&&!noCalc();
+const calcLabel={'⌫':'Delete','AC':'Clear calculator','x²':'Squared','√':'Square root','÷':'Divide','×':'Times','−':'Minus','+':'Plus','=':'Equals','sin⁻¹':'Inverse sine','cos⁻¹':'Inverse cosine','tan⁻¹':'Inverse tangent','π':'Pi','Ans':'Last answer'};
+function sketch(){const on=calcOn(),no=noCalc();return`<div class="panel sk"><header><div class="seg" role="group" aria-label="Side tool"><button data-side="sketch" aria-pressed="${!on}">Sketch pad</button><button data-side="calc" aria-pressed="${on}" ${no?'disabled':''}>${no?'No calculator':'Calculator'}</button></div><div class="skt" ${on?'hidden':''}>${pens()}<button data-a="undo">Undo</button><button data-a="clear">Clear</button></div></header><canvas id="cv" aria-label="Sketch pad" ${on?'hidden':''}></canvas><div class="calc" ${on?'':'hidden'}><div class="cd"><small>Degrees</small><div id="cx"></div><output id="co"></output></div><div class="ck">${CALC.KEYS.map(k=>`<button data-calc="${k}" class="${/^[\d.]$/.test(k)?'':k==='='?'eq':'op'}" ${calcLabel[k]?`aria-label="${calcLabel[k]}"`:''}>${k}</button>`).join('')}</div></div></div>`}
+function calcShow(){if(!$('.calc'))return;$('#cx').textContent=CALC.text(calc);$('#co').textContent=calc.out;$('#cx').scrollLeft=1e5;$('.calc').classList.toggle('typing',typing==='calc')}
+const calcKey=k=>{calc=CALC.press(calc,k);calcShow()};
+function setSide(k){store.set('side',k);const on=calcOn();typing=on?'calc':'ans';document.querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.side==='calc')===on));$('.calc').hidden=!on;$('#cv').hidden=$('.skt').hidden=on;calcShow()}
+// A keyboard types into whichever was touched last, the answer box or the calculator.
+app.addEventListener('pointerdown',e=>{if(!$('.calc')||e.target.closest('[data-side]'))return;typing=calcOn()&&e.target.closest('.calc')?'calc':'ans';calcShow()});
+app.addEventListener('mousedown',e=>{if(e.target.closest('.calc')){e.preventDefault();document.activeElement?.blur()}});
 function wireSketch(){const c=$('#cv');if(!c)return;const x=c.getContext('2d');let cur=null,pen=0;
  const paint=()=>{const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;c.width=w*d;c.height=h*d;x.scale(d,d);x.lineWidth=2.6;x.lineCap=x.lineJoin='round';x.strokeStyle=getComputedStyle(c).color;strokes.forEach(s=>line(s))};
  const ink=k=>GAME.UNLOCKS.find(u=>u.k==='pen'&&u.id===k)?.c||getComputedStyle(c).color;
@@ -233,7 +244,7 @@ function play(){if(!run)return location.hash='home';if(run.at>=run.items.length)
   side=sketch()}
  if(x.k==='look'){const l=L.find(l=>l.id===x.l);side=`<div class="panel">${labPic(l)}<dl id="rows" style="margin-top:10px"></dl></div>`}
  app.innerHTML=`<div class="wrap"><div class="bar"><button class="btn alt" data-a="exit">Exit</button>${lives?`<div class="lives" role="img" aria-label="${livesLeft()} lives left">${[0,1,2].map(i=>`<svg viewBox="0 0 30 28"><path d="M15 3L28 25H2Z" class="${i<livesLeft()?'on':''}"/></svg>`).join('')}</div>`:`<div class="track" role="progressbar" aria-valuenow="${run.at}" aria-valuemax="${n}"><i style="width:${run.at/n*100}%"></i></div>`}${!x.quiet&&streak()>2?`<span class="row3">${streak()} in a row</span>`:''}<b>${lives?cleared()+' cleared':x.quiet?`${run.at+1}/${n}`:tally()}</b></div>${boss?`<div class="fight ${st.over&&run.res[run.at]?.dmg?'hit':''}">${bossArt(boss,bossHp()/boss.hp)}<div><b>${boss.n}</b><span class="small">${!st.over?(run.at?'Right tool and a first try without a clue hit hardest.':'“'+esc(run.taunt||boss.say)+'”'):run.res[run.at]?.dmg?`You hit for ${run.res[run.at].dmg}.${bossHp()?'':` ${boss.n} is down!`}`:'It dodged that one.'}</span>${meter(bossHp(),boss.hp)}</div><b>${bossHp()} / ${boss.hp}</b></div>`:`<h2>${x.sec}</h2>`}<div class="${side?'play':''}"><div class="panel">${body}</div>${side}</div></div>`;
- wireSketch();if(x.k==='look')labWire(L.find(l=>l.id===x.l));const rt=$('#rate');if(rt)rt.oninput=()=>{st.rate=+rt.value;$('#ro').textContent=st.rate;saveRun()}}
+ wireSketch();calcShow();if(x.k==='look')labWire(L.find(l=>l.id===x.l));const rt=$('#rate');if(rt)rt.oninput=()=>{st.rate=+rt.value;$('#ro').textContent=st.rate;saveRun()}}
 const streak=()=>{const g=game(),l=log[log.length-1];return l?.run===run?.id?g.row:0};
 const said=s=>s.split(',').join(' and '),half=x=>String(x).replace(/\.5$/,'½').replace(/^0½/,'½');
 const tally=()=>{const r=run.res.filter(Boolean);return half(r.reduce((a,b)=>a+b.pts,0))+' / '+r.reduce((a,b)=>a+b.max,0)};
@@ -270,7 +281,7 @@ const acts={lives:()=>reopen('lives')||begin('Three Lives',[lifeItem([])],'lives
 const disp=()=>$('#disp').innerHTML=esc(said(run.st.inp))||'&nbsp;';
 const key=k=>{const s=run.st;s.inp=k==='⌫'?s.inp.slice(0,-1):s.inp.length<28?s.inp+k:s.inp;disp()};
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset,st=run?.st;
- if(d.a)acts[d.a]?.();else if(d.s)openSess(d.s);else if(d.go){const q=game().quests[+d.go];q.go==='drill'?drill(q.tool):q.go==='daily'?goMain():acts[q.go]()}else if(d.drill)drill(d.drill);else if(d.boss)fight(d.boss);else if(d.pen!=null){store.set('pen',d.pen);document.querySelectorAll('[data-pen]').forEach(x=>x.setAttribute('aria-pressed',x===b))}else if(d.look!=null){store.set('look',d.look);applyLook();document.querySelectorAll('[data-look]').forEach(x=>x.setAttribute('aria-pressed',x===b))}else if(d.fork){st.fork=run.items[run.at].fork[+d.fork];play()}else if(d.key)key(d.key);
+ if(d.a)acts[d.a]?.();else if(d.s)openSess(d.s);else if(d.go){const q=game().quests[+d.go];q.go==='drill'?drill(q.tool):q.go==='daily'?goMain():acts[q.go]()}else if(d.drill)drill(d.drill);else if(d.boss)fight(d.boss);else if(d.pen!=null){store.set('pen',d.pen);document.querySelectorAll('[data-pen]').forEach(x=>x.setAttribute('aria-pressed',x===b))}else if(d.look!=null){store.set('look',d.look);applyLook();document.querySelectorAll('[data-look]').forEach(x=>x.setAttribute('aria-pressed',x===b))}else if(d.fork){st.fork=run.items[run.at].fork[+d.fork];play()}else if(d.key)key(d.key);else if(d.calc)return calcKey(d.calc);else if(d.side){if(e.detail)b.blur();return setSide(d.side)}
  else if(d.rec){st.pick=+d.rec;score(st.pick?0:1,{rec:run.items[run.at].r,ok:!st.pick,slip:st.pick?'Formula recall':null});play()}
  else if(d.ord){st.seq=[...(st.seq||[]),+d.ord];if(st.seq.length===5){st.done=st.seq.every((v,i)=>v===i)?1:2;score(st.done===1?1:0,{rec:'ritual',ok:st.done===1,slip:null})}play()}
  else if(d.hard){st.hard=d.hard;play()}
@@ -281,7 +292,9 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  else if(d.name){const x=run.items[run.at],p=prob(x.g,x.i);st.named=d.name;end(grade(p,st.inp),st.inp)}
  else if(d.ch)submit(d.ch);
  if(run)saveRun()});
-addEventListener('keydown',e=>{if(introOff||!run?.live||!$('#disp')||e.metaKey||e.ctrlKey)return;const m={'-':'−',Backspace:'⌫',r:'√'}[e.key]||e.key;if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();acts.enter();if(run)saveRun()}else if([...KEYS,'0',','].includes(m)){e.preventDefault();key(m);saveRun()}});
+addEventListener('keydown',e=>{if(introOff||!run?.live||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(typing==='calc'&&calcOn()&&$('.calc')){const k={'-':'−','*':'×','/':'÷',Backspace:'⌫',Escape:'AC',Enter:'=',r:'√',s:'sin',c:'cos',t:'tan',p:'π','^':'x²'}[e.key]||e.key;if(e.key==='Enter'&&e.target.closest('button,a'))return;if(CALC.KEYS.includes(k)){e.preventDefault();calcKey(k)}return}
+ if(!$('#disp'))return;const m={'-':'−',Backspace:'⌫',r:'√'}[e.key]||e.key;if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();acts.enter();if(run)saveRun()}else if([...KEYS,'0',','].includes(m)){e.preventDefault();key(m);saveRun()}});
 
 /* ---------- routing ---------- */
 const go=h=>{if(location.hash==='#'+h)show();else location.hash=h};
